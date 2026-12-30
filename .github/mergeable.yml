@@ -1,0 +1,117 @@
+---
+# manage app:
+# https://github.com/organizations/saritasa-nest/settings/apps/saritasa-mergeable
+# docs:
+# https://github.com/mergeability/mergeable/tree/master/docs
+#
+# ! Mergeable also uses this file for every repository of the organization that has no
+# ! .github/mergeable.yml of its own. Every rule must keep the `this_repository_only` filter,
+# ! or it starts to check the PRs of those repositories too.
+version: 2
+
+mergeable:
+  # Title must begin with the specified prefixes and exclude "wip"
+  - when: >-
+      pull_request.opened,
+      pull_request.synchronize,
+      pull_request.edited,
+      pull_request.reopened
+    name: Title check
+    filter: &this_repository_only
+      - do: repository
+        name:
+          must_include:
+            regex: ^\.github$
+    validate:
+      - do: title
+        must_exclude:
+          regex: \bwip\b
+          regex_flag: i  # case-insensitive (it is a default, to disable use 'none')
+          message: Title must exclude "wip"
+        begins_with:
+          match:
+            - 'docs:'
+            - 'feat:'
+            - 'fix:'
+            - chore
+          message: 'Title must begin with the following: "docs:", "feat:", "fix:", "chore"'
+
+  # Require "Needs Review" label to be present and "wip" label to be absent
+  - when: >-
+      pull_request.opened,
+      pull_request.synchronize,
+      pull_request.reopened,
+      pull_request.labeled,
+      pull_request.unlabeled
+    name: Label check
+    filter: *this_repository_only
+    validate:
+      - do: label
+        must_include:
+          regex: Needs Review|NeedsReview
+          regex_flag: i  # case-insensitive (it is a default, to disable use 'none')
+          message: Merging is not allowed if the "needs review" label is missing.
+        must_exclude:
+          regex: wip
+          regex_flag: i  # case-insensitive (it is a default, to disable use 'none')
+          message: Merging is not allowed if "wip" or "WIP" labels are present.
+
+  # Description of the PR must not be empty, must begin with a summary
+  # and contain a link to JIRA and must not include "DO NOT MERGE"
+  - when: >-
+      pull_request.opened,
+      pull_request.synchronize,
+      pull_request.edited,
+      pull_request.reopened
+    name: Description check
+    filter: *this_repository_only
+    validate:
+      - do: description
+        no_empty:
+          enabled: true  # Cannot be empty when true.
+          message: PR should have a proper summary description
+        must_include:
+          regex: https://saritasa\.atlassian\.net/(jira/)?browse/[A-Z][A-Z0-9]+-\d+
+          message: The description must contain a link to the JIRA task
+        must_exclude:
+          regex: DO NOT MERGE
+          regex_flag: i  # case-insensitive (it is a default, to disable use 'none')
+          message: The description should not contain "DO NOT MERGE"
+        begins_with:
+          match: '### Summary'
+          message: PR Description should start with the title Summary
+
+  # ! Security boundary: this check is the only approval gate. The branch ruleset in
+  # ! .github/settings.yaml requires 0 approvals and relies on this check being required.
+  # ! PRs are checked against this file from main, see .github/mergeable.settings.yml
+  - when: >-
+      pull_request.opened,
+      pull_request.synchronize,
+      pull_request.reopened,
+      pull_request_review.*
+    name: Approvals check
+    filter: *this_repository_only
+    validate:
+      - do: approvals
+        min:
+          count: 2
+          message: At least 2 people must approve this PR before merging
+        block:
+          changes_requested: true
+          message: You have open changes requested from reviewers
+
+      # At least one of those approvals must come from the core team,
+      # or the PR author belongs to the core team
+      # https://github.com/orgs/saritasa-nest/teams/saritasa-devops-core-reviewers
+      - do: or
+        validate:
+          - do: author
+            team: saritasa-nest/saritasa-devops-core-reviewers
+
+          - do: approvals
+            min:
+              count: 1
+              message: At least 1 approval from a DevOps core reviewer is required
+            limit:
+              teams:
+                - saritasa-nest/saritasa-devops-core-reviewers
