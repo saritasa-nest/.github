@@ -1,0 +1,13 @@
+---
+# Settings of the Mergeable app for every repository of the organization.
+# They take precedence over `.github/mergeable.settings.yml` of a repository.
+#
+# settings format:
+# https://github.com/mergeability/mergeable/pull/495
+version: 1
+
+mergeable:
+  # Always check PRs against mergeable.yml from the default branch, so a PR
+  # can't change the rules it is checked against
+  # https://github.com/mergeability/mergeable/issues/429
+  use_config_from_pull_request: false

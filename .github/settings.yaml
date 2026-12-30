@@ -1,0 +1,86 @@
+---
+repository:
+  description: Organization-wide GitHub configuration - Mergeable settings and the organization profile
+  default_branch: main
+
+labels:
+  - name: Needs Review
+    color: 008000
+    description: Ready for review
+  - name: wip
+    color: cc0000
+    description: In development
+  - name: enhancement
+    color: F0F8FF
+    description: New feature or request
+  - name: docs
+    color: EED9C4
+    description: Improvements or additions to documentation
+  - name: bug
+    color: 848482
+    description: Something isn't working
+  - name: urgent
+    color: C41E3A
+    description: Urgently for review
+  - name: security
+    color: DC143C
+    description: Security issue (or related to security in general)
+  - name: auto-update
+    color: F0F8FF
+    description: Bot PR
+  - name: renovate
+    color: F0F8FF
+    description: RenovateBot
+  - name: tooling
+    color: 6F4E37
+    description: >-
+      Tooling updates (.github workflows, .pre-commit config, .env files etc)
+
+autolinks:
+  - key_prefix: SD
+    url_template: https://saritasa.atlassian.net/browse/SD-<num>
+
+rulesets:
+  - name: branch-protection
+    target: branch
+    enforcement: active
+    bypass_actors:
+      # saritasa-devops-core-reviewers team
+      # Manage team: https://github.com/orgs/saritasa-nest/teams/saritasa-devops-core-reviewers
+      - actor_id: 13503673
+        actor_type: Team
+        bypass_mode: pull_request
+    conditions:
+      ref_name:
+        include:
+          - refs/heads/main
+        exclude: []
+    rules:
+      - type: deletion
+      - type: pull_request
+        parameters:
+          dismiss_stale_reviews_on_push: false
+          require_code_owner_review: false
+          # ! Security boundary: GitHub itself requires no approvals. Who must review is defined
+          # ! in .github/mergeable.yml and enforced by the required "Mergeable: Approvals check" below.
+          # ! Do not remove that check without raising this count, or PRs can be merged without review.
+          required_approving_review_count: 0
+          required_review_thread_resolution: true
+      - type: required_status_checks
+        parameters:
+          required_status_checks:
+            - context: 'Mergeable: Description check'
+              integration_id: 408776
+            - context: 'Mergeable: Label check'
+              integration_id: 408776
+            - context: 'Mergeable: Title check'
+              integration_id: 408776
+            - context: 'Mergeable: Approvals check'
+              integration_id: 408776
+      - type: non_fast_forward
+      - type: commit_author_email_pattern
+        parameters:
+          operator: contains
+          pattern: saritasa.com
+
+pr_workflow_type: devops
